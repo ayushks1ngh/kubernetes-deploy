@@ -1,0 +1,22 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: helm/kind-action@v1
+      - run: kubectl apply -f k8s/
+      - run: kubectl -n web rollout status deployment/nginx --timeout=120s
+      - name: Check the page is served
+        run: |
+          kubectl -n web port-forward service/nginx 8080:80 &
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:8080 | grep "running on Kubernetes"
+      - if: failure()
+        run: kubectl -n web describe pods
